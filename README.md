@@ -11,6 +11,11 @@ Steam Deck 背鍵語音輸入：按住 L4 說話，放開後文字直接貼到�
 > Chinese (Mandarin/Cantonese), English, Japanese and Korean are supported. The settings page and
 > this README are in Traditional Chinese. Install with `./install.sh`.
 
+<p align="center">
+  <img src="docs/settings.png" width="620" alt="語音輸入設定頁面：觸發按鍵、辨識語言、貼上行為與最近辨識的句子">
+</p>
+<p align="center"><sub>設定頁面（<code>http://127.0.0.1:8765</code>）。畫面中「最近辨識」的句子是示範用的範例文字。</sub></p>
+
 ## 功能
 
 - **按住說話**：按住背鍵錄音，放開就辨識並貼上；也可以改成「按一下開始、再按一下結束」。
