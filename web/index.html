@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語音輸入設定</title>
+<style>
+  :root {
+    --bg: #14171c; --panel: #1d2128; --line: #2c323c; --text: #e8eaed; --muted: #9aa3ae;
+    --accent: #4f9cf9; --ok: #3ecf8e; --rec: #ff5c5c; --busy: #f5b83d; --off: #6b7380;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 "Noto Sans CJK TC", "Noto Sans TC", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 20px 60px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; flex: 1; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--off); flex: none; }
+  .dot.idle { background: var(--ok); } .dot.recording { background: var(--rec); box-shadow: 0 0 0 6px #ff5c5c33; }
+  .dot.processing { background: var(--busy); }
+  .status { color: var(--muted); font-size: 14px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 18px; margin-bottom: 16px; }
+  section > h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 2px; letter-spacing: .04em; }
+  .row { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  section > h2 + .row { border-top: none; }
+  .row .label { flex: 1; min-width: 0; }
+  .row .label small { display: block; color: var(--muted); font-size: 13px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip, .seg button, .btn { background: #262b34; color: var(--text); border: 1px solid var(--line);
+         border-radius: 8px; padding: 9px 16px; font: inherit; cursor: pointer; min-height: 44px; }
+  .chip.on, .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .seg { display: flex; } .seg button { border-radius: 0; } .seg button:first-child { border-radius: 8px 0 0 8px; }
+  .seg button:last-child { border-radius: 0 8px 8px 0; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .combo { font-size: 20px; font-weight: 700; letter-spacing: .03em; min-width: 110px; text-align: right; }
+  input[type=range] { width: 220px; accent-color: var(--accent); }
+  .val { width: 64px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  select { background: #262b34; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+           padding: 9px 12px; font: inherit; min-height: 44px; }
+  .switch { position: relative; width: 54px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #3a414c; border-radius: 30px; transition: .15s; cursor: pointer; }
+  .switch span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px;
+           background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(24px); }
+  .hist { list-style: none; margin: 0; padding: 0; }
+  .hist li { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .hist li:first-child { border-top: none; }
+  .hist .t { color: var(--muted); font-size: 13px; width: 120px; flex: none; }
+  .hist .x { flex: 1; word-break: break-all; }
+  .empty { color: var(--muted); padding: 14px 0; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2d333d;
+           border: 1px solid var(--line); padding: 10px 18px; border-radius: 8px; opacity: 0; transition: .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  #offline { display: none; background: #3a2323; border: 1px solid #6b3232; color: #ffb4b4; padding: 12px 16px;
+             border-radius: 10px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="dot" id="dot"></div>
+    <h1>語音輸入設定</h1>
+    <label class="switch" title="啟用語音輸入"><input type="checkbox" id="enabled"><span></span></label>
+  </header>
+  <div class="status" id="status" style="margin:-10px 0 16px">連線中…</div>
+  <div id="offline">連不到背景服務。請在終端機執行：<code>systemctl --user restart voice-input</code></div>
+
+  <section>
+    <h2>觸發按鍵</h2>
+    <div class="row">
+      <div class="label">目前按鍵<small>組合鍵要全部按住才會觸發。建議只用背鍵，正面按鍵也會傳給遊戲。</small></div>
+      <div class="combo" id="combo">—</div>
+      <button class="btn primary" id="capture">按手把設定</button>
+    </div>
+    <div class="row">
+      <div class="label">快速選擇背鍵<small>可複選，選兩個就是組合鍵</small></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="row">
+      <div class="label">模式</div>
+      <div class="seg" id="mode">
+        <button data-v="hold">按住說話</button><button data-v="toggle">按一下開始／結束</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label">防誤觸延遲<small>要按住多久才開始錄音，短按不會觸發</small></div>
+      <input type="range" id="hold_ms" min="0" max="1000" step="50"><div class="val" id="hold_ms_v"></div>
+    </div>
+    <div class="row">
+      <div class="label">最長錄音時間<small>忘了放開時自動結束</small></div>
+      <input type="range" id="max_sec" min="5" max="60" step="5"><div class="val" id="max_sec_v"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>辨識</h2>
+    <div class="row">
+      <div class="label">語言</div>
+      <select id="language">
+        <option value="zh">中文（國語）</option><option value="yue">粵語</option><option value="auto">自動偵測</option>
+        <option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="label">文字轉換</div>
+      <select id="opencc">
+        <option value="s2twp">繁體（台灣用語）</option><option value="s2tw">繁體（台灣字形）</option>
+        <option value="s2hk">繁體（香港）</option><option value="none">不轉換</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="label">提示音<small>開始與結束時「嗶」一聲</small></div>
+      <label class="switch"><input type="checkbox" id="beep"><span></span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>貼上行為</h2>
+    <div class="row">
+      <div class="label">所有程式都能用<small>關閉時只在 FFXIV 執行中才啟用</small></div>
+      <label class="switch"><input type="checkbox" id="everywhere"><span></span></label>
+    </div>
+    <div class="row">
+      <div class="label">FFXIV：先按 Enter 打開聊天框</div>
+      <label class="switch"><input type="checkbox" id="ff_before"><span></span></label>
+    </div>
+    <div class="row">
+      <div class="label">FFXIV：貼上後自動送出</div>
+      <label class="switch"><input type="checkbox" id="ff_after"><span></span></label>
+    </div>
+    <div class="row">
+      <div class="label">其他程式的貼上鍵<small>終端機（Konsole）要用 Ctrl+Shift+V</small></div>
+      <select id="paste"><option value="ctrl+v">Ctrl+V</option><option value="ctrl+shift+v">Ctrl+Shift+V</option></select>
+    </div>
+  </section>
+
+  <section>
+    <h2>最近辨識</h2>
+    <ul class="hist" id="hist"></ul>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const BACK = ["L4", "R4", "L5", "R5"];
+let cfg = null, capturing = false, saveTimer = null;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+
+function profile(name) { return (cfg.profiles || []).find(p => p.name === name); }
+
+function render() {
+  $("combo").textContent = cfg.button;
+  const parts = cfg.button.toUpperCase().split("+");
+  $("chips").innerHTML = "";
+  for (const b of BACK) {
+    const c = document.createElement("button"); c.className = "chip" + (parts.includes(b) ? " on" : "");
+    c.textContent = b; c.onclick = () => {
+      let p = cfg.button.toUpperCase().split("+").filter(Boolean);
+      p = p.includes(b) ? p.filter(x => x !== b) : [...p, b];
+      if (!p.length) return toast("至少要選一個按鍵");
+      cfg.button = p.join("+"); render(); save();
+    }; $("chips").appendChild(c);
+  }
+  for (const b of $("mode").children) b.classList.toggle("on", b.dataset.v === (cfg.mode || "hold"));
+  $("hold_ms").value = cfg.hold_ms ?? 0; $("hold_ms_v").textContent = (cfg.hold_ms ?? 0) + " ms";
+  $("max_sec").value = cfg.max_sec ?? 30; $("max_sec_v").textContent = (cfg.max_sec ?? 30) + " 秒";
+  $("language").value = cfg.language || "zh"; $("opencc").value = cfg.opencc || "s2twp";
+  $("beep").checked = cfg.beep !== false; $("everywhere").checked = cfg.everywhere !== false;
+  $("enabled").checked = cfg.enabled !== false;
+  const ff = profile("FFXIV");
+  $("ff_before").checked = !!ff && (ff.before || []).includes("enter");
+  $("ff_after").checked = !!ff && (ff.after || []).includes("enter");
+  $("paste").value = (cfg.default.paste || ["ctrl+v"])[0];
+}
+
+function save(now) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try { await api("/api/config", cfg); toast("已儲存"); } catch (e) { toast("儲存失敗：" + e.message); }
+  }, now ? 0 : 350);
+}
+
+function bind() {
+  for (const b of $("mode").children) b.onclick = () => { cfg.mode = b.dataset.v; render(); save(); };
+  $("hold_ms").oninput = e => { cfg.hold_ms = +e.target.value; $("hold_ms_v").textContent = cfg.hold_ms + " ms"; save(); };
+  $("max_sec").oninput = e => { cfg.max_sec = +e.target.value; $("max_sec_v").textContent = cfg.max_sec + " 秒"; save(); };
+  for (const id of ["language", "opencc"]) $(id).onchange = e => { cfg[id] = e.target.value; save(); };
+  for (const id of ["beep", "everywhere"]) $(id).onchange = e => { cfg[id] = e.target.checked; save(); };
+  $("enabled").onchange = async e => {
+    cfg.enabled = e.target.checked;
+    await api("/api/enabled", { enabled: cfg.enabled }); toast(cfg.enabled ? "已啟用" : "已停用");
+  };
+  $("ff_before").onchange = e => { const p = profile("FFXIV"); if (p) { p.before = e.target.checked ? ["enter"] : []; save(); } };
+  $("ff_after").onchange = e => { const p = profile("FFXIV"); if (p) { p.after = e.target.checked ? ["enter"] : []; save(); } };
+  $("paste").onchange = e => { cfg.default.paste = [e.target.value]; save(); };
+  $("capture").onclick = async () => {
+    await api("/api/capture", {}); capturing = true;
+    $("capture").disabled = true; $("capture").textContent = "請按下並放開…";
+  };
+}
+
+const STATE = { idle: "待命中", recording: "錄音中", processing: "辨識中" };
+async function poll() {
+  try {
+    const s = await api("/api/status"); $("offline").style.display = "none";
+    const st = s.enabled ? s.state : "off";
+    $("dot").className = "dot " + (s.enabled ? s.state : "");
+    $("status").textContent = [s.enabled ? (STATE[s.state] || s.state) : "已停用",
+      s.controller ? "手把已連線" : "手把未連線", s.game ? "偵測到 " + s.game : ""].filter(Boolean).join(" · ");
+    if (capturing && s.capture && !s.capture.active) {
+      capturing = false; $("capture").disabled = false; $("capture").textContent = "按手把設定";
+      if (s.capture.result) { cfg.button = s.capture.result; render(); save(true); toast("按鍵設為 " + s.capture.result); }
+      else toast("沒有偵測到按鍵");
+    }
+    const h = $("hist");
+    const sig = JSON.stringify(s.history);
+    if (h._sig !== sig) {
+      h._sig = sig; h.innerHTML = "";
+      if (!s.history.length) h.innerHTML = '<li class="empty">還沒有紀錄</li>';
+      for (const it of s.history) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="t"></span><span class="x"></span><button class="btn">複製</button>`;
+        li.querySelector(".t").textContent = it.t + " · " + it.profile;
+        li.querySelector(".x").textContent = it.text;
+        li.querySelector("button").onclick = () => navigator.clipboard.writeText(it.text).then(() => toast("已複製"));
+        h.appendChild(li);
+      }
+    }
+  } catch (e) { $("offline").style.display = "block"; $("status").textContent = ""; }
+  setTimeout(poll, capturing ? 250 : 800);
+}
+
+(async () => {
+  bind();
+  try { cfg = await api("/api/config"); render(); } catch (e) { $("offline").style.display = "block"; }
+  poll();
+})();
+</script>
+</body>
+</html>

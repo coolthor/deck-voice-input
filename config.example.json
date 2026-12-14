@@ -1,0 +1,36 @@
+{
+  "_help": "存檔後自動生效。button：單鍵或用 + 組合（全部按住才觸發），例：L4、L4+R4、L5+L4、R4+Y。可用鍵名：L4 R4 L5 R5 L1 R1 L2 R2 L3 R3 A B X Y UP DOWN LEFT RIGHT VIEW MENU QAM STEAM LPAD RPAD（建議只用背鍵，正面按鍵也會傳給遊戲）。mode：hold＝按住說、放開結束；toggle＝按一下開始、再按一下結束。hold_ms：要按住多久才開始錄（短按不觸發，防誤觸）。max_sec：最長錄音秒數。profiles 的鍵名：ctrl shift alt meta enter tab esc space slash a-z 0-9 f1-f12，例 ctrl+shift+v",
+  "button": "L4",
+  "mode": "hold",
+  "hold_ms": 300,
+  "max_sec": 30,
+  "everywhere": true,
+  "language": "zh",
+  "opencc": "s2twp",
+  "beep": true,
+  "min_sec": 0.35,
+  "profiles": [
+    {
+      "name": "FFXIV",
+      "match": [
+        "ffxiv_dx11\\.exe",
+        "ffxivlaunchertc\\.exe"
+      ],
+      "before": [
+        "enter"
+      ],
+      "paste": [
+        "ctrl+v"
+      ],
+      "after": []
+    }
+  ],
+  "default": {
+    "name": "default",
+    "before": [],
+    "paste": [
+      "ctrl+v"
+    ],
+    "after": []
+  }
+}
